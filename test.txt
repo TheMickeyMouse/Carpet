@@ -12,10 +12,12 @@ Widget {
         background: #fff8;
         borderColor: #aaf;
         borderRadius: 40;
+        borderWidth: 10;
     }
     Text {
         text: "Line two!";
-        padding: 30;
+        padding: 0 30;
+        margin: 20;
         fontSize: 19;
         height: 19;
         color: #f00;

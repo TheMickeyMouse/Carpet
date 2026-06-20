@@ -6,15 +6,17 @@
 namespace Carpet {
     const ElMeta El::META = [] {
         ElMeta meta = ElMeta::NewClass<El, void>("El", &META);
-        meta.AddField("width",    META_FSET(overrideLayout.width),   true);
-        meta.AddField("height",   META_FSET(overrideLayout.height),  true);
-        meta.AddField("padding",  META_FSET(overrideLayout.padding), true);
-        meta.AddField("margin",   META_FSET(overrideLayout.margin),  true);
-        meta.AddField("position", META_FSET(position), true);
-        meta.AddField("background",  META_FSET(background));
-        meta.AddField("borderColor", META_FSET(borderColor));
-        meta.AddField("borderWidth", META_FSET(borderWidth));
-        meta.AddField("borderRadius", META_FSET(borderRadius));
+        meta.AddField("width",     META_FSET(overrideLayout.width,     TryParseLength), true);
+        meta.AddField("height",    META_FSET(overrideLayout.height,    TryParseLength), true);
+        meta.AddField("padding",   META_FSET(overrideLayout.padding,   TryParseQuad, false), true);
+        meta.AddField("margin",    META_FSET(overrideLayout.margin,    TryParseQuad, true), true);
+        meta.AddField("gap",       META_FSET(overrideLayout.gapSize,   TryParseLength, BIT_FLAG<Length::AUTO>), true);
+        meta.AddField("layoutDir", META_FSET(overrideLayout.layoutDir, TryParseLayoutDir), true);
+        meta.AddField("position",  META_FSET(position, TryParsePos), true);
+        meta.AddField("background",   META_FSET(background,   TryParseColor));
+        meta.AddField("borderColor",  META_FSET(borderColor,  TryParseColor));
+        meta.AddField("borderWidth",  META_FSET(borderWidth,  TryParsePureLength));
+        meta.AddField("borderRadius", META_FSET(borderRadius, TryParsePureLength));
         return meta;
     } ();
 
@@ -47,8 +49,8 @@ namespace Carpet {
         computedLayout = overrideLayout.InheritFrom(inheritLayout);
         computedLayout.Resolve(inheritLayout);
         computedPosition = position + parentPosition;
-        computedPosition.x += computedLayout.margin.left + inheritLayout.padding.left;
-        computedPosition.y += computedLayout.margin.top  + inheritLayout.padding.top;
+        computedPosition.x += *computedLayout.margin[LEFT] + *inheritLayout.padding[LEFT];
+        computedPosition.y += *computedLayout.margin[TOP]  + *inheritLayout.padding[TOP];
     }
 
     Span<const Ref<El>> El::GetChildren() const {

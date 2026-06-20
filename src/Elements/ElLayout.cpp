@@ -1,65 +1,111 @@
 #include "ElLayout.h"
 
+#include "Utils/Debug/Logger.h"
+
 namespace Carpet {
-    QuadDir QuadDir::Inherit(const QuadDir& inherit) const {
+    Length Length::Inherit(Length parentLength) const {
+        switch (unit) {
+            case INHERIT: return parentLength;
+            // treat 'value' as a percentage/ratio
+            case PERCENT: return { parentLength.value * value };
+            default: return *this;
+        }
+    }
+
+    float Length::Split(Length& left, Length& right, float space) {
+        if (left == AUTO) {
+            if (right == AUTO) {
+                // split 50/50
+                left = right = space / 2;
+            } else {
+                left = space - *right;
+            }
+            return 0;
+        } else {
+            if (right == AUTO) {
+                right = space - *left;
+                return 0;
+            }
+            return space - *left - *right;
+        }
+    }
+
+    QuadDir QuadDir::Inherit(const QuadDir& parentVal) const {
         return {
-            Els::Inherit(top,   inherit.top),
-            Els::Inherit(right, inherit.right),
-            Els::Inherit(btm,   inherit.btm),
-            Els::Inherit(left,  inherit.left),
+            Get(TOP)  .Inherit(parentVal.Get(TOP)),
+            Get(RIGHT).Inherit(parentVal.Get(RIGHT)),
+            Get(BTM)  .Inherit(parentVal.Get(BTM)),
+            Get(LEFT) .Inherit(parentVal.Get(LEFT)),
         };
     }
 
+    void QuadDir::AssumeIsFixed() const {
+        for (int i = 0; i < 4; ++i) {
+            Debug::Assert(units[i] == Length::PIXELS,
+                ".{} value is not resolved! (has units of '{}')", DIRECTION_NAMES[i], Length::UNIT_NAMES[units[i]]);
+        }
+    }
+
+    void QuadDir::AssumeIsFixedOrAuto() const {
+        for (int i = 0; i < 4; ++i) {
+            Debug::Assert((units[i] == Length::PIXELS || units[i] == Length::AUTO),
+                ".{} value is not resolved! (has units of '{}')", DIRECTION_NAMES[i], Length::UNIT_NAMES[units[i]]);
+        }
+    }
+
     ElLayout ElLayout::InheritFrom(const ElLayout& inheritLayout) const {
+        // kills % and INHERIT values
         return {
-            .width   = Els::Inherit(width,  inheritLayout.width),
-            .height  = Els::Inherit(height, inheritLayout.height),
+            .width   = width.Inherit(inheritLayout.width),
+            .height  = height.Inherit(inheritLayout.height),
             .padding = padding.Inherit(inheritLayout.padding),
             .margin  = margin.Inherit(inheritLayout.margin),
+            .gapSize = gapSize,
+            .layoutDir = LayoutDirection::Inherit(layoutDir, inheritLayout.layoutDir),
         };
     }
 
     void ElLayout::Resolve(const ElLayout& outerLayout) {
-        // x-direction:
-        // L-MARGIN L-PADDING WIDTH R-PADDING R-MARGIN
-        if (Els::IsAuto(width)) {
-            margin.left = Els::GetNum(margin.left, 0.0);
-            margin.right = Els::GetNum(margin.right, 0.0);
-            padding.left = Els::GetNum(padding.left, 0.0);
-            padding.right = Els::GetNum(padding.right, 0.0);
-            width = outerLayout.width - (outerLayout.padding.X() + margin.X());
+        // padding should only be in fixed pixels,
+        // margin should be fixed pixels OR auto
+        outerLayout.padding.AssumeIsFixed();
+        outerLayout.margin.AssumeIsFixedOrAuto();
+
+        // RULES:
+        // margin-left + width + margin-right = parent-inner-width
+        // if AUTO competes with AUTO, the one with higher priority is set to expand, while the other 0.
+        // priority: width-fixed > margin-fixed > width-auto > margin-auto
+
+        // x-direction
+        float remWidth = outerLayout.InnerWidth();
+        if (width == Length::AUTO) {
+            // width takes over, so width = rem-width - margins
+            // if margins == AUTO, then replace with 0 (margins low priority)
+            margin.units[LEFT] = Length::PIXELS;
+            margin.units[RIGHT] = Length::PIXELS;
+            width = remWidth - margin.X();
         } else {
-            float sizes[4] = { margin.left, padding.left, padding.right, margin.right };
-            float totalSize = width; int numAutos = 0;
-            for (const float x : sizes) {
-                if (Els::IsNum(x)) totalSize += x;
-                else ++numAutos;
-            }
-            const float autoSize = std::max(0.0f, (outerLayout.width - outerLayout.padding.X() - totalSize) / (float)numAutos);
-            margin.left   = Els::GetNum(margin.left,   autoSize);
-            margin.right  = Els::GetNum(margin.right,  autoSize);
-            padding.left  = Els::GetNum(padding.left,  autoSize);
-            padding.right = Els::GetNum(padding.right, autoSize);
+            // margin-left + margin-right = rem-width - width
+            // margins try to gobble up remaining space if its AUTO
+            remWidth -= *width;
+            Length marginLeft = margin[LEFT], marginRight = margin[RIGHT];
+            Length::Split(marginLeft, marginRight, remWidth);
+            margin.Set(LEFT, marginLeft);            
+            margin.Set(RIGHT, marginRight);            
         }
 
-        if (Els::IsAuto(height)) {
-            margin.top  = Els::GetNum(margin.top, 0.0);
-            margin.btm  = Els::GetNum(margin.btm, 0.0);
-            padding.top = Els::GetNum(padding.top, 0.0);
-            padding.btm = Els::GetNum(padding.btm, 0.0);
-            height = outerLayout.height - (outerLayout.padding.Y() + margin.Y());
+        // same process for y-direction
+        float remHeight = outerLayout.InnerHeight();
+        if (height == Length::AUTO) {
+            margin.units[TOP] = Length::PIXELS;
+            margin.units[BTM] = Length::PIXELS;
+            height = remHeight - margin.Y();
         } else {
-            float sizes[4] = { margin.top, padding.top, padding.btm, margin.btm };
-            float totalSize = height; int numAutos = 0;
-            for (const float x : sizes) {
-                if (Els::IsNum(x)) totalSize += x;
-                else ++numAutos;
-            }
-            const float autoSize = std::max(0.0f, (outerLayout.height - outerLayout.padding.Y() - totalSize) / (float)numAutos);
-            margin.top  = Els::GetNum(margin.top,  autoSize);
-            margin.btm  = Els::GetNum(margin.btm,  autoSize);
-            padding.top = Els::GetNum(padding.top, autoSize);
-            padding.btm = Els::GetNum(padding.btm, autoSize);
+            remHeight -= *height;
+            Length marginTop = margin[TOP], marginBtm = margin[BTM];
+            Length::Split(marginTop, marginBtm, remHeight);
+            margin.Set(TOP, marginTop);
+            margin.Set(BTM, marginBtm);
         }
     }
 } // Carpet

@@ -1,74 +1,109 @@
 #pragma once
+
 #include "../Common.h"
-#include "Utils/Math/Rect.h"
 #include "Utils/Math/Vector.h"
 
 namespace Carpet {
-    struct Els {
-        enum { _INHERIT_PAYLOAD = 3, _AUTO_PAYLOAD, _FIT_PAYLOAD };
-        static constexpr float INHERIT = f32s::QNaN(_INHERIT_PAYLOAD);
-        static constexpr float AUTO    = f32s::QNaN(_AUTO_PAYLOAD);
-        static bool IsInherit(float x) { return f32s::QNaNPayload(x) == _INHERIT_PAYLOAD; }
-        static bool IsAuto(float x) { return f32s::QNaNPayload(x) == _AUTO_PAYLOAD; }
-        static bool IsNum(float x) { return !f32s::IsNaN(x); }
-        static float GetNum(float x, float def) {
-            return IsNum(x) ? x : def;
-        }
-        static float Inherit(float value, float inherited) {
-            return IsInherit(value) ? inherited : value;
-        }
-        // adds values but propagates AUTO.
-        static float AddAutos(float x, float y) {
-            const float sum = x + y;
-            return IsNum(sum) ? sum : AUTO;
-        }
+    enum InheritLit { Inherit = 8 };
 
-        // assumes remSpace is NOT AUTO. returns remaining space = remspace - left - right
-        // static float ResolveSpace(float remSpace, float& left, float& right) {
-        //     if (IsAuto(left)) {
-        //         if (IsAuto(right)) {
-        //             // auto WIDTH auto case: split evenly
-        //             left = right = remSpace / 2.0f;
-        //             return 0;
-        //         } else {
-        //             // auto WIDTH FIXED case: left = space - right
-        //             right = std::min(right, remSpace);
-        //             left = remSpace - right;
-        //             return 0;
-        //         }
-        //     } else {
-        //         if (IsAuto(right)) {
-        //             // FIXED WIDTH auto case: right = space - left
-        //             left = std::min(left, remSpace);
-        //             right = remSpace - left;
-        //             return 0;
-        //         }
-        //         return remSpace - left - right;
-        //     }
-        // }
+    struct LayoutDirection {
+        enum E : u8 {
+            TOP_TO_BOTTOM,
+            LEFT_TO_RIGHT,
+            INHERIT = Inherit,
+        };
+        static E Inherit(E self, E inherit) {
+            return self == INHERIT ? inherit : self;
+        }
+    };
+
+    struct Length {
+        // by default, if type == EXACT, the number is minValue
+        float value = 0.0f;
+        enum Unit : u8 {
+            PIXELS, PERCENT, GROW, AUTO, FIT, INHERIT = Inherit, BAD_VALUE = 255
+        } unit = INHERIT;
+        Length() = default;
+        Length(Unit unit) : unit(unit) {}
+        Length(float value, Unit unit = PIXELS) : value(value), unit(unit) {}
+
+        bool operator==(const Length& other) const = default;
+        bool operator==(Unit u) const { return unit == u; }
+        const float& operator*() const { return value; }
+        float& operator*() { return value; }
+
+        Length Inherit(Length parentLength) const;
+
+        // assumes only PIXELS or AUTO, returns empty, unused space
+        static float Split(Length& left, Length& right, float space);
+
+        static constexpr const char* UNIT_NAMES[] = {
+            "px", "%", "grow", "auto", "fit", "inherit"
+        };
+    };
+    template <Length::Unit ...Us> using LengthMustBe = Length;
+
+    enum Direction : u8 {
+        TOP, RIGHT, BTM, LEFT
+    };
+    static constexpr const char* DIRECTION_NAMES[] = {
+        "TOP", "RIGHT", "BTM", "LEFT"
     };
 
     struct QuadDir {
-        float top, right, btm, left;
-        QuadDir() : QuadDir(0.0f, 0.0f, 0.0f, 0.0f) {}
-        QuadDir(float t, float r, float b, float l = 0.0f) : top(t), right(r), btm(b), left(l) {}
-        QuadDir(float y, float x) : QuadDir(y, x, y, x) {}
-        QuadDir(float x) : QuadDir(x, x, x, x) {}
+        float values[4] = {};
+        Length::Unit units[4] = {};
 
-        QuadDir Inherit(const QuadDir& inherit) const;
-        float X() const { return right + left; }
-        float Y() const { return top + btm; }
+        QuadDir() = default;
+        QuadDir(Length x) : QuadDir(x, x, x, x) {}
+        QuadDir(Length y, Length x) : QuadDir(y, x, y, x) {}
+        QuadDir(Length top, Length x, Length btm) : QuadDir(top, x, btm, x) {}
+        QuadDir(Length top, Length right, Length btm, Length left)
+            : values { *top, *right, *btm, *left }, units { top.unit, right.unit, btm.unit, left.unit } {}
+
+        Length Get(Direction dir)     const { return { values[dir], units[dir] }; }
+        float  GetVal(Direction dir)  const { return values[dir]; }
+        Length::Unit GetUnit(Direction dir) const { return units[dir]; }
+        Length operator[](Direction dir) const { return Get(dir); }
+
+        void Set(Direction dir, Length len) {
+            values[dir] = len.value;
+            units[dir] = len.unit;
+        }
+
+        QuadDir Inherit(const QuadDir& parentVal) const;
+        float X() const { return GetVal(RIGHT) + GetVal(LEFT); }
+        float Y() const { return GetVal(TOP)   + GetVal(BTM); }
         fv2 TotalSize() const { return { X(), Y() }; }
-        fv2 TopLeft() const { return { left, top }; }
+        fv2 TopLeft()   const { return { GetVal(LEFT), GetVal(TOP) }; }
+
+        void AssumeIsFixed() const;
+        void AssumeIsFixedOrAuto() const;
     };
 
     struct ElLayout {
-        float width = Els::AUTO, height = Els::AUTO;
+        Length width = Length::AUTO, height = Length::AUTO;
         QuadDir padding;
         QuadDir margin;
+        Length gapSize = 0; // not inherited
+        LayoutDirection::E layoutDir = LayoutDirection::INHERIT;
 
-        fv2 Size() const { return { width, height }; }
+        // <-                   -> margin
+        //   <----------------->   width
+        //   <--->         <--->   padding
+        //
+        // +---------------------+ < outer box/size
+        // | +-----------------+ | < box/size
+        // | |   +---------+   | | < inner box/size
+        // | |   | content |   | |
+        // | |   +---------+   | |
+        // | +-----------------+ |
+        // +---------------------+
+
+        fv2 Size() const { return { *width, *height }; }
         fv2 InnerSize() const { return Size() - padding.TotalSize(); }
+        float InnerWidth()  const { return *width - padding.X(); }
+        float InnerHeight() const { return *height - padding.X(); }
         fv2 OuterSize() const { return Size() + margin.TotalSize(); }
 
         ElLayout InheritFrom(const ElLayout& inheritLayout) const;

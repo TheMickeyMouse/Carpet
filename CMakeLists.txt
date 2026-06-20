@@ -27,5 +27,7 @@ add_executable(Carpet main.cpp
     src/Elements/UIDoc.cpp
     src/Elements/UIDoc.h
     src/Elements/ElLayout.cpp
-    src/Elements/ElLayout.h)
+    src/Elements/ElLayout.h
+        src/Elements/ElParsing.cpp
+        src/Elements/ElParsing.h)
 target_link_libraries(Carpet PUBLIC Quasi)

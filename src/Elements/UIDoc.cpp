@@ -2,18 +2,39 @@
 
 namespace Carpet {
     void UIDoc::ComputeLayouts() {
-        root.ComputeLayout({ dimensions.x, dimensions.y, 0, 0 }, { 300, 300 });
+        root.ComputeLayout({ dimensions.x, dimensions.y, {}, {}, 0, LayoutDirection::TOP_TO_BOTTOM }, { 300, 300 });
 
         Vec<Ref<El>> stack = Vecs::New({ Ref(root) });
         while (stack) {
             El& e = stack.Take();
             fv2 position = e.computedPosition;
             ElLayout layout = e.computedLayout;
+            const bool isGapAuto = layout.gapSize == Length::AUTO,
+                       isVertical = layout.layoutDir == LayoutDirection::TOP_TO_BOTTOM;
+            const float gap = isGapAuto ? 0 : *layout.gapSize.Inherit(layout.width);
             for (auto child : e.children) {
                 child->ComputeLayout(layout, position);
-                const float childHeight = child->computedLayout.OuterSize().y;
-                position.y += childHeight;
-                layout.height -= childHeight;
+                const fv2 childSize = child->computedLayout.OuterSize();
+                if (isVertical) {
+                    const float height = childSize.y + gap;
+                    position.y += height;
+                    *layout.height -= height;
+                } else {
+                    const float width = childSize.x + gap;
+                    position.x += width;
+                    *layout.width -= width;
+                }
+            }
+            if (isGapAuto) {
+                // add back the gap from the last child
+                const float remainingSpace = (isVertical ? *layout.height : *layout.width) + gap,
+                            splitSpace = remainingSpace / (float)(e.children.Length() - 1);
+                float offset = 0.0f;
+                for (auto child : e.children) {
+                    fv2& childPos = child->computedPosition;
+                    (isVertical ? childPos.y : childPos.x) += offset;
+                    offset += splitSpace;
+                }
             }
             stack.Extend(e.children.RevIter());
         }
@@ -79,6 +100,17 @@ namespace Carpet {
                     }
                     property = nullptr;
                     last = i + 1;
+                    break;
+                }
+                case '/': {
+                    if (i + 1 < src.Length() && src[i] == '/') {
+                        for (; i < src.Length(); ++i) {
+                            if (src[i] == '\n') {
+                                last = i + 1;
+                                break;
+                            }
+                        }
+                    }
                     break;
                 }
                 case '\n': {

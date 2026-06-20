@@ -1,0 +1,59 @@
+Widget {
+    width: 700;
+    height: 500;
+    borderRadius: 20;
+    padding: 20;
+    gap: 15;
+    El { // titlebar
+        padding: 20;
+        height: 100;
+        background: #00ff0050;
+        borderRadius: 8;
+        layoutDir: row;
+        gap: 20;
+        borderRadius: 8;
+        Text {
+            padding: 10;
+            text: "File";
+            fontSize: 19;
+            textAlign: center;
+            width: 100;
+            background: #fff;
+            color: #000;
+            borderRadius: 8;
+        }
+        Text {
+            padding: 10;
+            text: "Edit";
+            fontSize: 19;
+            textAlign: center;
+            width: 100;
+            background: #fff;
+            color: #000;
+            borderRadius: 8;
+        }
+    }
+    El { // body
+        padding: 0;
+        layoutDir: row;
+        gap: 15;
+        El {
+            width: 200;
+            background: #ff000050;
+            borderRadius: 8;
+            layoutDir: column;
+            padding: 20;
+            Text {
+                fontSize: 19;
+                text: "Info";
+                height: 19;
+                background: #222;
+                color: #eee;
+            }
+        }
+        El {
+            background: #0000ff50;
+            borderRadius: 8;
+        }
+    }
+}

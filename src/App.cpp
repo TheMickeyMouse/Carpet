@@ -29,7 +29,7 @@ namespace Carpet {
         glassRenderer.BindFont(font);
         canvas.SetFont(font);
 
-        uidoc.Compile(Text::ReadFile("../test.txt").Assert(), Debug::Logger::GetInternalLog());
+        uidoc.Compile(Text::ReadFile("../test2.txt").Assert(), Debug::Logger::GetInternalLog());
         uidoc.ComputeLayouts();
     }
 
