@@ -1,5 +1,4 @@
 #pragma once
-#include "ElLayout.h"
 #include "../Common.h"
 #include "ElParsing.h"
 #include "Utils/HashMap.h"
@@ -38,11 +37,11 @@ namespace Carpet {
         void AddField(Str name, FuncPtr<bool, El*, Str> setter, bool affectsLayout = false);
 
 #define META_FSET(EXPR, PARSER, ...) [] (El* el, Str val) { \
-    using T = decltype(Self {}.EXPR); \
+    using T = decltype(ElParsing::Context {}.PARSER(__VA_ARGS__)); \
     Self* subEl = dynamic_cast<Self*>(el); if (!subEl) return false; \
     ElParsing::Context ctx = { val }; \
     Option value = ctx.PARSER(__VA_ARGS__); if (!value || !ctx.End()) return false; \
-    subEl->EXPR = value.Unwrap(); \
+    subEl->EXPR(value.Unwrap()); \
     return true; \
 }
     };

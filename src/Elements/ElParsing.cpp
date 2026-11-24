@@ -20,10 +20,10 @@ namespace Carpet {
             if (allowed & (1 << Length::PERCENT) && Expect("%")) return {{ *v, Length::PERCENT }};
             return { *v };
         }
-        if (allowed & (1 << Length::AUTO) && Expect("auto")) return { Length::AUTO };
-        if (allowed & (1 << Length::GROW) && Expect("grow")) return { Length::GROW };
-        if (allowed & (1 << Length::FIT)  && Expect("fit"))  return { Length::FIT };
-        if (Expect("inherit")) return { Length::INHERIT };
+        if (allowed & (1 << Length::AUTO)    && Expect("auto")) return { Length::AUTO };
+        if (allowed & (1 << Length::GROW)    && Expect("grow")) return { Length::GROW };
+        if (allowed & (1 << Length::FIT)     && Expect("fit"))  return { Length::FIT };
+        if (allowed & (1 << Length::INHERIT) && Expect("inherit")) return { Length::INHERIT };
         return nullptr;
     }
 
@@ -32,19 +32,39 @@ namespace Carpet {
         else return nullptr;
     }
 
-    Option<QuadDir> ElParsing::Context::TryParseQuad(bool allowsAuto) {
-        Length sides[4] = {};
+    Option<Padding> ElParsing::Context::TryParsePadding() {
+        float sides[4] = {};
         int i = 0;
         for (; i < 4; ++i) {
-            Option oneSide = TryParseLength(BIT_FLAG<Length::PERCENT> | (allowsAuto ? BIT_FLAG<Length::AUTO> : 0));
+            Option oneSide = TryParsePureLength();
             if (oneSide) sides[i] = *oneSide;
             else break;
         }
         switch (i) {
-            case 1: return QuadDir { sides[0] };
-            case 2: return QuadDir { sides[0], sides[1] };
-            case 3: return QuadDir { sides[0], sides[1], sides[2] };
-            case 4: return QuadDir { sides[0], sides[1], sides[2], sides[3] };
+            case 1: return Padding { sides[0], sides[0], sides[0], sides[0] };
+            case 2: return Padding { sides[0], sides[1], sides[0], sides[1] };
+            case 3: return Padding { sides[0], sides[1], sides[2], 0 };
+            case 4: return Padding { sides[0], sides[1], sides[2], sides[3] };
+            default: return nullptr;
+        }
+    }
+
+    Option<Margin> ElParsing::Context::TryParseMargin() {
+        float sides[4] = {};
+        bool isAuto[2] = {};
+        int i = 0;
+        for (; i < 4; ++i) {
+            Option oneSide = TryParseLength(BIT_FLAG<Length::AUTO>);
+            if (oneSide) {
+                sides[i] = **oneSide;
+                isAuto[i & 1] = oneSide->unit == Length::AUTO;
+            } else break;
+        }
+        switch (i) {
+            case 1: return Margin { sides[0], sides[0], sides[0], sides[0], isAuto[0], isAuto[0] };
+            case 2: return Margin { sides[0], sides[1], sides[0], sides[1], isAuto[0], isAuto[1] };
+            case 3: return Margin { sides[0], sides[1], sides[2], 0,        isAuto[0], isAuto[1] };
+            case 4: return Margin { sides[0], sides[1], sides[2], sides[3], isAuto[0], isAuto[1] };
             default: return nullptr;
         }
     }
@@ -77,15 +97,15 @@ namespace Carpet {
         if (currentStr[i + 1] == quote) {
             const Str innerString = currentStr.Substr(1, i);
             currentStr.Advance(i + 2);
-            return innerString.Escape();
+            return innerString.Unescape();
         }
         return nullptr;
     }
 
-    Option<LayoutDirection::E> ElParsing::Context::TryParseLayoutDir() {
-        if (Expect("row"))    return LayoutDirection::LEFT_TO_RIGHT;
-        if (Expect("column")) return LayoutDirection::TOP_TO_BOTTOM;
-        if (Expect("inherit")) return LayoutDirection::INHERIT;
+    Option<Axis::E> ElParsing::Context::TryParseAxis() {
+        if (Expect("row"))    return Axis::X;
+        if (Expect("column")) return Axis::Y;
+        if (Expect("inherit")) return Axis::INHERIT;
         return nullptr;
     }
 
@@ -107,5 +127,11 @@ namespace Carpet {
 
     bool ElParsing::Context::End() const {
         return currentStr.IsEmpty();
+    }
+
+    Option<bool> ElParsing::Context::TryParseBool() {
+        if (Expect("0") || Expect("false")) return false;
+        if (Expect("1") || Expect("true"))  return true;
+        return nullptr;
     }
 }

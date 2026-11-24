@@ -7,7 +7,8 @@ namespace Carpet {
     public:
         String text;
         float fontSize;
-        TextAlign::AlignOptions alignment = (TextAlign::AlignOptions)(TextAlign::JUSTIFY | TextAlign::WORD_WRAP);
+        u8 alignment = TextAlign::LEFT;
+        bool wordWrap = false;
         fColor color = { 0 };
 
         TextEl() = default;

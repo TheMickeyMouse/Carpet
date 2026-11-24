@@ -9,7 +9,7 @@ namespace Carpet {
         : gdevice(GraphicsDevice::Initialize(screenSize, {
             .resizable = false,
             .decorated = false,
-            .initalFocused = false,
+            // .initalFocused = false,
             .floating = false,
             .transparent = true, .focusOnShow = false
         })), canvas(gdevice), glassRenderer(gdevice), terrainRenderer(gdevice, 8, 10) {
@@ -19,7 +19,7 @@ namespace Carpet {
         Instance = *this;
 
         canvas.SetViewport({ 0, { 1920, 1080 } });
-        canvas.FlipYDirection();
+        // canvas.FlipYDirection();
 
         glassRenderer.bevelRadius = 25;
         glassRenderer.height = 80.0f;
@@ -29,8 +29,8 @@ namespace Carpet {
         glassRenderer.BindFont(font);
         canvas.SetFont(font);
 
-        uidoc.Compile(Text::ReadFile("../test2.txt").Assert(), Debug::Logger::GetInternalLog());
-        uidoc.ComputeLayouts();
+        // uidoc.Compile(Text::ReadFile("../test2.txt").Assert(), Debug::Logger::GetInternalLog());
+        // uidoc.ComputeLayouts();
     }
 
     bool App::Run() {
@@ -49,24 +49,29 @@ namespace Carpet {
             return false;
         }
 
-        // DrawVisuals();
-        {
-            glassRenderer.BeginBackground();
-            Render::Clear();
-            terrainRenderer.Render(gdevice);
-            glassRenderer.EndBackground();
-        }
-        uidoc.DrawGlass(glassRenderer);
-        glassRenderer.Render();
+        DrawVisuals();
 
-        canvas.BeginFrame();
-        uidoc.Draw(canvas);
-        canvas.Update(gdevice.GetIO().DeltaTime());
-        canvas.EndFrame();
+        // {
+        //     glassRenderer.BeginBackground();
+        //     Render::Clear();
+        //     terrainRenderer.Render(gdevice);
+        //     glassRenderer.EndBackground();
+        // }
+        // uidoc.DrawGlass(glassRenderer);
+        // glassRenderer.Render();
+
+        // canvas.BeginFrame();
+        // uidoc.Draw(canvas);
+        // canvas.Update(gdevice.GetIO().DeltaTime());
+        // canvas.EndFrame();
 
         showDebug ^= gdevice.GetIO()['H'].OnPress();
         if (showDebug) {
             ShowDebug();
+        }
+
+        if (gdevice.GetIO()[IO::Key::F2].OnPress()) {
+            Image::CaptureScreen(true).ExportPNG(Text::Format("{:%h%m%s}.png", Debug::DateTime::clock::now()));
         }
 
         gdevice.End();

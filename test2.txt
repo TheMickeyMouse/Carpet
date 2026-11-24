@@ -14,9 +14,10 @@ Widget {
         borderRadius: 8;
         Text {
             padding: 10;
-            text: "File";
+            text: "Files";
             fontSize: 19;
             textAlign: center;
+            wordWrap: true;
             width: 100;
             background: #fff;
             color: #000;

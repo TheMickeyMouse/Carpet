@@ -6,17 +6,17 @@
 namespace Carpet {
     const ElMeta El::META = [] {
         ElMeta meta = ElMeta::NewClass<El, void>("El", &META);
-        meta.AddField("width",     META_FSET(overrideLayout.width,     TryParseLength), true);
-        meta.AddField("height",    META_FSET(overrideLayout.height,    TryParseLength), true);
-        meta.AddField("padding",   META_FSET(overrideLayout.padding,   TryParseQuad, false), true);
-        meta.AddField("margin",    META_FSET(overrideLayout.margin,    TryParseQuad, true), true);
-        meta.AddField("gap",       META_FSET(overrideLayout.gapSize,   TryParseLength, BIT_FLAG<Length::AUTO>), true);
-        meta.AddField("layoutDir", META_FSET(overrideLayout.layoutDir, TryParseLayoutDir), true);
-        meta.AddField("position",  META_FSET(position, TryParsePos), true);
-        meta.AddField("background",   META_FSET(background,   TryParseColor));
-        meta.AddField("borderColor",  META_FSET(borderColor,  TryParseColor));
-        meta.AddField("borderWidth",  META_FSET(borderWidth,  TryParsePureLength));
-        meta.AddField("borderRadius", META_FSET(borderRadius, TryParsePureLength));
+        meta.AddField("width",     META_FSET(overrideLayout.size.SetWidth,  TryParseLength), true);
+        meta.AddField("height",    META_FSET(overrideLayout.size.SetHeight, TryParseLength), true);
+        meta.AddField("padding",   META_FSET(overrideLayout.padding   =, TryParsePadding), true);
+        meta.AddField("margin",    META_FSET(overrideLayout.margin    =, TryParseMargin), true);
+        meta.AddField("gap",       META_FSET(overrideLayout.gapSize   =, TryParseLength, BIT_FLAG<Length::AUTO>), true);
+        meta.AddField("layoutDir", META_FSET(overrideLayout.layoutDir =, TryParseAxis), true);
+        meta.AddField("position",  META_FSET(position =, TryParsePos), true);
+        meta.AddField("background",   META_FSET(background   =, TryParseColor));
+        meta.AddField("borderColor",  META_FSET(borderColor  =, TryParseColor));
+        meta.AddField("borderWidth",  META_FSET(borderWidth  =, TryParsePureLength));
+        meta.AddField("borderRadius", META_FSET(borderRadius =, TryParsePureLength));
         return meta;
     } ();
 
@@ -24,7 +24,7 @@ namespace Carpet {
         canvas.StrokeWeight(borderWidth);
         canvas.Stroke(borderColor);
         canvas.Fill(background);
-        canvas.DrawRoundedRect(fRect2D::FromSize(computedPosition, computedLayout.Size()), borderRadius);
+        canvas.DrawRoundedRect(fRect2D::FromSize(computedPosition, computedLayout.size.Total()), borderRadius);
     }
 
     void El::DrawRecr(Canvas& canvas) {
@@ -49,8 +49,8 @@ namespace Carpet {
         computedLayout = overrideLayout.InheritFrom(inheritLayout);
         computedLayout.Resolve(inheritLayout);
         computedPosition = position + parentPosition;
-        computedPosition.x += *computedLayout.margin[LEFT] + *inheritLayout.padding[LEFT];
-        computedPosition.y += *computedLayout.margin[TOP]  + *inheritLayout.padding[TOP];
+        computedPosition.x += *computedLayout.margin[LEFT] + inheritLayout.padding[LEFT];
+        computedPosition.y += *computedLayout.margin[TOP]  + inheritLayout.padding[TOP];
     }
 
     Span<const Ref<El>> El::GetChildren() const {

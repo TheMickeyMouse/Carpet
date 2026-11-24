@@ -2,37 +2,30 @@
 
 namespace Carpet {
     void UIDoc::ComputeLayouts() {
-        root.ComputeLayout({ dimensions.x, dimensions.y, {}, {}, 0, LayoutDirection::TOP_TO_BOTTOM }, { 300, 300 });
+        root.ComputeLayout({ { dimensions.x, dimensions.y }, {}, {}, 0, Axis::Y }, { 300, 300 });
 
         Vec<Ref<El>> stack = Vecs::New({ Ref(root) });
         while (stack) {
             El& e = stack.Take();
             fv2 position = e.computedPosition;
             ElLayout layout = e.computedLayout;
-            const bool isGapAuto = layout.gapSize == Length::AUTO,
-                       isVertical = layout.layoutDir == LayoutDirection::TOP_TO_BOTTOM;
-            const float gap = isGapAuto ? 0 : *layout.gapSize.Inherit(layout.width);
+            const bool isGapAuto = layout.gapSize == Length::AUTO;
+            const auto axis = layout.layoutDir;
+            const float gap = isGapAuto ? 0 : *layout.gapSize.Inherit(layout.size.width);
             for (auto child : e.children) {
                 child->ComputeLayout(layout, position);
                 const fv2 childSize = child->computedLayout.OuterSize();
-                if (isVertical) {
-                    const float height = childSize.y + gap;
-                    position.y += height;
-                    *layout.height -= height;
-                } else {
-                    const float width = childSize.x + gap;
-                    position.x += width;
-                    *layout.width -= width;
-                }
+                const float mainAxSize = childSize[axis] + gap;
+                position[axis] += mainAxSize;
+                layout.size[axis] -= mainAxSize;
             }
             if (isGapAuto) {
                 // add back the gap from the last child
-                const float remainingSpace = (isVertical ? *layout.height : *layout.width) + gap,
+                const float remainingSpace = layout.size[axis] + gap,
                             splitSpace = remainingSpace / (float)(e.children.Length() - 1);
                 float offset = 0.0f;
                 for (auto child : e.children) {
-                    fv2& childPos = child->computedPosition;
-                    (isVertical ? childPos.y : childPos.x) += offset;
+                    child->computedPosition[axis] += offset;
                     offset += splitSpace;
                 }
             }

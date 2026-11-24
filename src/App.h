@@ -17,7 +17,7 @@ namespace Carpet {
         GlassRenderer glassRenderer;
         TerrainRenderer terrainRenderer;
 
-        UIDoc uidoc;
+        // UIDoc uidoc;
 
         float anim = 1.0, bubble = 30.0f;
         fv2 bubblePos = {};

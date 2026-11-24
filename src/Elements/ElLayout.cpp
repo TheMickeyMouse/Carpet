@@ -12,100 +12,59 @@ namespace Carpet {
         }
     }
 
-    float Length::Split(Length& left, Length& right, float space) {
-        if (left == AUTO) {
-            if (right == AUTO) {
-                // split 50/50
-                left = right = space / 2;
-            } else {
-                left = space - *right;
-            }
-            return 0;
-        } else {
-            if (right == AUTO) {
-                right = space - *left;
-                return 0;
-            }
-            return space - *left - *right;
-        }
-    }
-
-    QuadDir QuadDir::Inherit(const QuadDir& parentVal) const {
+    Size Size::Inherit(const Size& parentVal) const {
         return {
-            Get(TOP)  .Inherit(parentVal.Get(TOP)),
-            Get(RIGHT).Inherit(parentVal.Get(RIGHT)),
-            Get(BTM)  .Inherit(parentVal.Get(BTM)),
-            Get(LEFT) .Inherit(parentVal.Get(LEFT)),
+            .width  = uWidth  == Length::INHERIT ? parentVal.width : width,
+            .height = uHeight == Length::INHERIT ? parentVal.height : height,
+            .uWidth  = uWidth  == Length::INHERIT ? parentVal.uWidth : uWidth,
+            .uHeight = uHeight == Length::INHERIT ? parentVal.uHeight : uHeight,
         };
-    }
-
-    void QuadDir::AssumeIsFixed() const {
-        for (int i = 0; i < 4; ++i) {
-            Debug::Assert(units[i] == Length::PIXELS,
-                ".{} value is not resolved! (has units of '{}')", DIRECTION_NAMES[i], Length::UNIT_NAMES[units[i]]);
-        }
-    }
-
-    void QuadDir::AssumeIsFixedOrAuto() const {
-        for (int i = 0; i < 4; ++i) {
-            Debug::Assert((units[i] == Length::PIXELS || units[i] == Length::AUTO),
-                ".{} value is not resolved! (has units of '{}')", DIRECTION_NAMES[i], Length::UNIT_NAMES[units[i]]);
-        }
     }
 
     ElLayout ElLayout::InheritFrom(const ElLayout& inheritLayout) const {
         // kills % and INHERIT values
         return {
-            .width   = width.Inherit(inheritLayout.width),
-            .height  = height.Inherit(inheritLayout.height),
-            .padding = padding.Inherit(inheritLayout.padding),
-            .margin  = margin.Inherit(inheritLayout.margin),
+            .size   = size.Inherit(inheritLayout.size),
+            .padding = padding,
+            .margin  = margin,
             .gapSize = gapSize,
-            .layoutDir = LayoutDirection::Inherit(layoutDir, inheritLayout.layoutDir),
+            .layoutDir = Axis::Inherit(layoutDir, inheritLayout.layoutDir),
         };
     }
 
     void ElLayout::Resolve(const ElLayout& outerLayout) {
-        // padding should only be in fixed pixels,
-        // margin should be fixed pixels OR auto
-        outerLayout.padding.AssumeIsFixed();
-        outerLayout.margin.AssumeIsFixedOrAuto();
-
         // RULES:
         // margin-left + width + margin-right = parent-inner-width
         // if AUTO competes with AUTO, the one with higher priority is set to expand, while the other 0.
         // priority: width-fixed > margin-fixed > width-auto > margin-auto
 
+        auto [remWidth, remHeight] = outerLayout.size.Total() - outerLayout.padding.Total();
         // x-direction
-        float remWidth = outerLayout.InnerWidth();
-        if (width == Length::AUTO) {
+        if (size.uWidth == Length::AUTO) {
             // width takes over, so width = rem-width - margins
             // if margins == AUTO, then replace with 0 (margins low priority)
-            margin.units[LEFT] = Length::PIXELS;
-            margin.units[RIGHT] = Length::PIXELS;
-            width = remWidth - margin.X();
+            margin.isAutoX = false;
+            size.width = remWidth - margin.values[LEFT] - margin.values[RIGHT];
         } else {
             // margin-left + margin-right = rem-width - width
             // margins try to gobble up remaining space if its AUTO
-            remWidth -= *width;
-            Length marginLeft = margin[LEFT], marginRight = margin[RIGHT];
-            Length::Split(marginLeft, marginRight, remWidth);
-            margin.Set(LEFT, marginLeft);            
-            margin.Set(RIGHT, marginRight);            
+            remWidth -= size.width;
+            if (margin.isAutoX) {
+                margin.values[LEFT] = margin.values[RIGHT] = remWidth / 2.0f;
+            }
         }
 
         // same process for y-direction
-        float remHeight = outerLayout.InnerHeight();
-        if (height == Length::AUTO) {
-            margin.units[TOP] = Length::PIXELS;
-            margin.units[BTM] = Length::PIXELS;
-            height = remHeight - margin.Y();
+        if (size.uHeight == Length::AUTO) {
+            size.height = remHeight - margin.values[TOP] - margin.values[BTM];
         } else {
-            remHeight -= *height;
-            Length marginTop = margin[TOP], marginBtm = margin[BTM];
-            Length::Split(marginTop, marginBtm, remHeight);
-            margin.Set(TOP, marginTop);
-            margin.Set(BTM, marginBtm);
+            remHeight -= size.height;
+            if (margin.isAutoY) {
+                margin.values[TOP] = margin.values[RIGHT] = remHeight / 2.0f;
+            }
         }
+        // nothing should be AUTO after this
+        margin.isAutoX = false;
+        margin.isAutoY = false;
     }
 } // Carpet

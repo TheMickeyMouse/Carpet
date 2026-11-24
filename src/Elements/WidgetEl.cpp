@@ -7,7 +7,7 @@ namespace Carpet {
 
     void WidgetEl::DrawGlass(GlassRenderer& glass) {
         El::DrawGlass(glass);
-        glass.DrawBox(fRect2D::FromSize(computedPosition, computedLayout.Size()), borderRadius);
+        glass.DrawBox(fRect2D::FromSize(computedPosition, computedLayout.size.Total()), borderRadius);
     }
 
     const ElMeta WidgetEl::META = [] {
