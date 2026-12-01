@@ -29,15 +29,15 @@ layout (location = 0) out vec4 glColor;
 in vec4 vUVs;
 flat in int vPrim;
 uniform float strength, bevelRadius;
-uniform sampler2D fontSDF;
+uniform sampler2D fontSDF, font2SDF, heightMap, normalMap;
 
 // returns gradient + distance
-vec3 sdfCirc(vec2 p, float r, float t) {
+vec3 sdfRing(vec2 p, float r, float t) {
     float l = length(p);
-    return vec3(p / l, l * r - t);
+    return vec3(p * (sign(l - r) / (l + 0.00001)), abs(l - r) - t);
 }
-vec3 sdfTex(vec2 coords, float r, float t) {
-    float h = (max(-texture(fontSDF, coords).r + 0.5, -t) - t) * r;
+vec3 sdfTex(float d, float r, float t) {
+    float h = (max(-d + 0.5, -t) - t) * r;
     // smoother version:
     // vec2 dx = dFdx(coords), dy = dFdy(coords);
     // vec2 grad = vec2(texture(fontSDF, coords - dx).r - texture(fontSDF, coords + dx).r,
@@ -45,11 +45,19 @@ vec3 sdfTex(vec2 coords, float r, float t) {
     vec2 grad = vec2(dFdx(h), dFdy(h));
     return vec3(grad, h);
 }
+vec3 sdfMap(vec2 coords, float r) {
+    float h = texture(heightMap, coords).r * r;
+    vec3 norm = 2 * (texture(normalMap, coords).rgb - 0.5);
+    vec2 grad = norm.xy * (r / norm.z);
+    return vec3(grad, h == 0.0 ? 5 * r : -h);
+}
 vec3 SDF(vec4 uv, int prim) {
     switch (prim) {
-        case 0: return sdfCirc(2 * uv.xy - 1, uv.z, uv.w);
-        case 1: return vec3(0, 0, uv.z);
-        case 2: return sdfTex(uv.xy, uv.z, uv.w);
+        case 0: return sdfRing(uv.xy, uv.z, uv.w);
+        case 1: case 2:
+            float d = prim == 1 ? texture(fontSDF, uv.xy).r : texture(font2SDF, uv.xy).r;
+            return sdfTex(d, uv.z, uv.w);
+        case 3: return sdfMap(uv.xy, uv.z);
         default: return vec3(0);
     }
 }
@@ -113,7 +121,8 @@ in vec2 vPosition;
 uniform sampler2D distanceMap, bgPlain, bgGlass;
 uniform vec3 lightSource;
 uniform vec2 screenSize;
-uniform float eta, glassHeight, bevelRadius, smoothing;
+uniform float eta, glassHeight, bevelRadius, smoothing, shineIntensity, abberation;
+uniform float glassBr, glassSat, glassGl;
 uniform vec4 glassTint;
 uniform float dropShadowRadius, dropShadowPow;
 uniform float mainShadowDist, mainShadowPow;
@@ -175,13 +184,13 @@ void main() {
     height = height * bevelRadius + glassHeight;
 
     const vec3 LIGHT_DIR = vec3(0, 0, -1);
-    vec3 dirR = refract(LIGHT_DIR, normal, eta * 1.15),
+    vec3 dirR = refract(LIGHT_DIR, normal, eta * (1 + abberation)),
          dirG = refract(LIGHT_DIR, normal, eta),
-         dirB = refract(LIGHT_DIR, normal, eta * 0.87);
+         dirB = refract(LIGHT_DIR, normal, eta * (1 - abberation));
     vec3 colR = texture(bgGlass, P - dirR.xy / screenSize * (height / dirR.z)).rgb,
          colG = texture(bgGlass, P - dirG.xy / screenSize * (height / dirG.z)).rgb,
          colB = texture(bgGlass, P - dirB.xy / screenSize * (height / dirB.z)).rgb;
-    vec3 result = vec3(colG * 0.5 + (colR + colB) * 0.25);
+    vec3 result = colG * 0.5 + (colR + colB) * 0.25;
     result.rb = mix(vec2(colR.r, colB.b), result.rb, sq(sq(normal.z)));
 
     result *= glassTint.rgb * glassTint.a + (1 - glassTint.a);
@@ -191,9 +200,9 @@ void main() {
     float glare = (0.8 + L) * pow(max(0.001, 1 - normal.z * normal.z), bevelRadius / 5.0f);
 
     result += 0.04;
-    result *= 1.02 + light * invlum;
-    result = saturate(result, 0.05);
-    result += (0.25 * glare * invlum) * scaleSat(result, 0.4);
+    result *= 1 + glassBr * light * invlum;
+    result = saturate(result, glassSat);
+    result += (glassGl * glare * invlum) * scaleSat(result, 0.4);
 
     glColor = vec4(result, 1.0);
 }
@@ -214,12 +223,11 @@ uniform sampler2D image;
 uniform vec2 offsetDir;
 
 void main(void) {
-    const float offset[5] = float[](0.0, 1.0, 2.0, 3.0, 4.0);
     const float weight[5] = float[](0.2270270, 0.1945946, 0.1216216, 0.0540541, 0.0162162);
 
     glColor = texture2D(image, vPosition) * weight[0];
     for (int i = 1; i < 5; i++) {
-        vec2 xOff = offset[i] * (offsetDir / textureSize(image, 0));
+        vec2 xOff = i * (offsetDir / textureSize(image, 0));
         glColor += texture2D(image, vPosition + xOff) * weight[i];
         glColor += texture2D(image, vPosition - xOff) * weight[i];
     }

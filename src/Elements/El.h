@@ -49,8 +49,8 @@ namespace Carpet {
         bool Set(const ElMeta& clsMeta, Str fieldName, Str value);
     public:
 
-        void VisitChildren(FuncRef<void(El&)> visitor);
-        void VisitRecursive(FuncRef<void(El&)> visitor);
+        void VisitChildren(FnRef<void(El&)> visitor);
+        void VisitRecursive(FnRef<void(El&)> visitor);
 
         El& AddChild(Box<El> child);
 

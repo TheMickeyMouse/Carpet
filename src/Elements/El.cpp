@@ -81,13 +81,13 @@ namespace Carpet {
         return f->setter(this, value);
     }
 
-    void El::VisitChildren(FuncRef<void(El&)> visitor) {
+    void El::VisitChildren(FnRef<void(El&)> visitor) {
         for (auto child : children) {
             visitor(child);
         }
     }
 
-    void El::VisitRecursive(FuncRef<void(El&)> visitor) {
+    void El::VisitRecursive(FnRef<void(El&)> visitor) {
         visitor(*this);
         for (auto child : children) {
             child->VisitRecursive(visitor);

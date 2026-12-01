@@ -4,6 +4,7 @@
 #include "RenderObject.h"
 #include "GLs/Shader.h"
 #include "GLs/Texture.h"
+#include "FrameTimer.h"
 
 namespace Carpet {
     class TerrainRenderer {
@@ -26,6 +27,9 @@ namespace Carpet {
         fv3 lightSource = { 1.2, 0.55, 3.45 }, cameraSource = { 4.379, 3.8, -3.12 };
         float zOffset = 0.0, xOffset = 0.0f, yOffset = 0.24f;
         float steepness = 3.5f, slopeZ = 0.034f;
+        bool pauseTime = false;
+
+        // FrameTimer renderTimer;
     public:
         TerrainRenderer(GraphicsDevice& gd, int detail, int layers);
 

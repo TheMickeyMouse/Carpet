@@ -11,12 +11,12 @@ namespace Carpet {
         struct Field {
             // this is technically duplicating info but whatever
             String name;
-            FuncPtr<bool, El*, Str> setter;
+            FnPtr<bool, El*, Str> setter;
             bool affectsLayout;
         };
         String clsName;
         HashMap<String, Field> fields = {};
-        FuncPtr<Box<El>> constructor = nullptr;
+        FnPtr<Box<El>> constructor = nullptr;
         OptRef<const ElMeta> derivedClass = nullptr;
 
         template <class T, class Base>
@@ -34,10 +34,9 @@ namespace Carpet {
 
         Box<El> CreateInstance() const;
 
-        void AddField(Str name, FuncPtr<bool, El*, Str> setter, bool affectsLayout = false);
+        void AddField(Str name, FnPtr<bool, El*, Str> setter, bool affectsLayout = false);
 
 #define META_FSET(EXPR, PARSER, ...) [] (El* el, Str val) { \
-    using T = decltype(ElParsing::Context {}.PARSER(__VA_ARGS__)); \
     Self* subEl = dynamic_cast<Self*>(el); if (!subEl) return false; \
     ElParsing::Context ctx = { val }; \
     Option value = ctx.PARSER(__VA_ARGS__); if (!value || !ctx.End()) return false; \

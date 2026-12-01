@@ -12,7 +12,7 @@ namespace Carpet {
         return constructor();
     }
 
-    void ElMeta::AddField(Str name, FuncPtr<bool, El*, Str> setter, bool affectsLayout) {
+    void ElMeta::AddField(Str name, FnPtr<bool, El*, Str> setter, bool affectsLayout) {
         fields.Insert(name, { name, setter, affectsLayout });
     }
 } // Carpet

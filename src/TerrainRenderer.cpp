@@ -45,7 +45,7 @@ vec3 applyFog(vec3  col, // color of pixel
               vec3  lig) // sun direction
 {
     float fogAmount = 1.0 - exp(-t * fogFalloff);
-    float sunAmount = max(dot(rd, lig), 0.0);
+    float sunAmount = max(dot(rd, lig) / t, 0.0);
     vec3  fogColor  = mix(fogBlue, fogYellow, pow(sunAmount, 8.0));
     return mix(col, fogColor, fogAmount);
 }
@@ -64,14 +64,14 @@ void main() {
         return;
     }
 
-    float height = yOffset + slopeZ * zLayer + focusOffset.y * zLayer - focusOffset.y * 3.7;
-    float x = (xOffset + localX) * 0.3 * z + (uTime * 0.005) * zLayer - focusOffset.x * zLayer;
+    float height = yOffset + (slopeZ + focusOffset.y) * zLayer - focusOffset.y * 3.7;
+    float x = (xOffset + localX) * 0.3 * z + (uTime * 0.005 - focusOffset.x) * zLayer;
     float h = 2 * texture(terrainMap, vec2(x / 4.0, (zLayer + 0.5) / 10.0)).r - 1;
     if (vUV.y >= (height + (steepness / z) * h)) discard;
 
     vec3 dir = point - cameraSource;
     float dist = length(dir);
-    vec3 result = applyFog(vColor.rgb, dist, dir / dist, normalize(actualLight - point));
+    vec3 result = applyFog(vColor.rgb, dist, dir, normalize(actualLight - point));
 
     result *= pow(16.0 * vUV.x * vUV.y * (1.0 - vUV.x) * (1.0 - vUV.y), 0.01);
 
@@ -124,14 +124,21 @@ void main() {
     }
 
     void TerrainRenderer::Render(GraphicsDevice& gd) {
+        // GL::Finish();
+        // renderTimer.Start(gd.GetFrameTimeNow().count());
+
         fv2 mouse = gd.GetIO().GetMousePos() / fv2(1920, 1080);
         mouse.y = 1 - mouse.y;
         focusPosition.LerpToward(mouse, 0.06);
 
+        if (!pauseTime) {
+            render->shader.Bind();
+            render->shader.SetUniformFloat("uTime", gd.GetIO().GetTime());
+            render->shader.SetUniformFv2  ("focusPos", focusPosition);
+        }
+
         render.DrawContext({
             .arguments = {
-                { "uTime", gd.GetIO().GetTime() },
-                { "focusPos", focusPosition },
                 { "fogFalloff",   fogFalloff },
                 { "fogBlue",      fogBlue },
                 { "fogYellow",    fogYellow },
@@ -145,6 +152,9 @@ void main() {
             },
             .useDefaultArguments = false
         });
+
+        // GL::Finish();
+        // renderTimer.End(gd.GetFrameTimeNow().count());
     }
 
     void TerrainRenderer::GenerateTerrainMap(int detail, int layers) {
